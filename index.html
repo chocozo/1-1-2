@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>English Reading Practice</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body {
+            background-color: #f0f9ff;
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 20px;
+            box-shadow: 0 8px 32px rgba(186, 230, 253, 0.5);
+        }
+        .btn-action {
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .btn-action:active {
+            transform: scale(0.95);
+        }
+        .reading-text {
+            line-height: 2;
+            font-size: 1.25rem;
+        }
+        .vocab-scroll {
+            max-height: 400px;
+            overflow-y: auto;
+            padding-right: 8px;
+        }
+        .vocab-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .vocab-scroll::-webkit-scrollbar-thumb {
+            background-color: #bae6fd;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-2xl mx-auto">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-sky-600 mb-2">🐾 English Reading Practice</h1>
+            <p class="text-sky-400">音読を練習して、英語マスターを目指そう！</p>
+        </div>
+
+        <!-- Main Reading Section -->
+        <div class="glass-card p-6 mb-6">
+            <div id="text-container" class="reading-text text-gray-700 mb-6 bg-white p-4 rounded-xl border-2 border-sky-100">
+                It is said that there are about 470 million pet dogs in the world in 2025. Although dogs are very familiar animals to humans, it is difficult to live together because dogs are still animals. In fact, many pet owners face difficult problems with their dogs. It is important to remember that dogs are animals. Then, dogs and humans will enjoy living in the same environment.
+            </div>
+
+            <!-- Player Controls -->
+            <div class="flex flex-wrap justify-center gap-4 mb-6">
+                <button id="btn-back" class="btn-action bg-sky-200 hover:bg-sky-300 text-sky-700 font-bold py-2 px-4 rounded-full flex items-center gap-2">
+                    <i class="fas fa-undo"></i> 0.5s
+                </button>
+                <button id="btn-play" class="btn-action bg-sky-500 hover:bg-sky-600 text-white font-bold py-2 px-6 rounded-full flex items-center gap-2 shadow-lg shadow-sky-200">
+                    <i class="fas fa-play" id="play-icon"></i> <span id="play-text">再生</span>
+                </button>
+                <button id="btn-stop" class="btn-action bg-red-400 hover:bg-red-500 text-white font-bold py-2 px-6 rounded-full flex items-center gap-2">
+                    <i class="fas fa-stop"></i> ストップ
+                </button>
+            </div>
+
+            <!-- Speed Controls -->
+            <div class="flex justify-center gap-2 mb-6">
+                <button onclick="setSpeed(1.0)" id="speed-10" class="speed-btn px-4 py-1 rounded-lg bg-sky-500 text-white text-sm">×1.0</button>
+                <button onclick="setSpeed(0.95)" id="speed-95" class="speed-btn px-4 py-1 rounded-lg bg-sky-100 text-sky-600 text-sm">×0.95</button>
+                <button onclick="setSpeed(0.9)" id="speed-90" class="speed-btn px-4 py-1 rounded-lg bg-sky-100 text-sky-600 text-sm">×0.9</button>
+            </div>
+
+            <div class="border-t border-sky-100 pt-6">
+                <div class="flex justify-between items-center mb-4">
+                    <div class="text-sky-600 font-bold">
+                        <i class="fas fa-check-circle"></i> 読み終わった回数: <span id="count-display" class="text-2xl">0</span>
+                    </div>
+                    <button id="btn-count" class="bg-orange-400 hover:bg-orange-500 text-white px-4 py-2 rounded-lg text-sm font-bold shadow-md">
+                        カウントする！
+                    </button>
+                </div>
+
+                <!-- Recorder -->
+                <div class="flex items-center gap-4 bg-sky-50 p-4 rounded-xl">
+                    <button id="btn-record" class="w-12 h-12 rounded-full bg-red-500 text-white flex items-center justify-center">
+                        <i class="fas fa-microphone"></i>
+                    </button>
+                    <div id="record-status" class="text-sm text-sky-700 font-medium">自分の声を録音して聞いてみよう</div>
+                    <audio id="audio-playback" controls class="hidden ml-auto h-8"></audio>
+                </div>
+            </div>
+        </div>
+
+        <!-- Vocabulary Check Section -->
+        <div class="glass-card p-6">
+            <h2 class="text-xl font-bold text-sky-600 mb-4 border-b-2 border-sky-100 pb-2">単語チェック 💎</h2>
+            <div class="vocab-scroll space-y-3" id="vocab-list"></div>
+        </div>
+    </div>
+
+    <script type="module">
+        const apiKey = ""; 
+        const textToRead = document.getElementById('text-container').innerText;
+        let count = 0;
+        let currentSpeed = 1.0;
+        let audioContext, audioBuffer, sourceNode, startTime = 0, pausedAt = 0, isPlaying = false;
+        let mediaRecorder, chunks = [];
+
+        // バックアップ用ブラウザ音声合成
+        let speechSynth = window.speechSynthesis;
+        let speechUtterance = null;
+
+        const vocabularyData = [
+            { word: "470 million", meaning: "4億7000万" },
+            { word: "in 2025", meaning: "2025年に" },
+            { word: "although", meaning: "〜だけれども" },
+            { word: "familiar", meaning: "よく知られた/親しみのある" },
+            { word: "difficult", meaning: "難しい" },
+            { word: "together", meaning: "一緒に" },
+            { word: "still", meaning: "まだ/依然として" },
+            { word: "in fact", meaning: "実際は/実は" },
+            { word: "owners", meaning: "飼い主/所有者" },
+            { word: "problems", meaning: "問題" },
+            { word: "important", meaning: "重要な" },
+            { word: "remember", meaning: "覚えている/思い出す" },
+            { word: "enjoy", meaning: "楽しむ" },
+            { word: "environment", meaning: "環境" }
+        ];
+
+        const vocabListContainer = document.getElementById('vocab-list');
+        vocabularyData.forEach(item => {
+            const div = document.createElement('div');
+            div.className = "vocabulary-item flex items-center justify-between p-3 bg-white rounded-xl shadow-sm border border-sky-50";
+            div.innerHTML = `
+                <div class="flex flex-col">
+                    <span class="font-bold text-gray-800">${item.word}</span>
+                    <span class="text-xs text-sky-500">${item.meaning}</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button onclick="speakWord('${item.word}')" class="text-sky-400 hover:text-sky-600 p-2">
+                        <i class="fas fa-volume-up"></i>
+                    </button>
+                    <button onclick="checkPronunciation('${item.word}', this)" class="bg-sky-50 text-sky-600 px-3 py-1 rounded-full text-xs font-bold border border-sky-100 hover:bg-sky-100">
+                        判定
+                    </button>
+                    <span class="score-display font-black text-orange-500 w-12 text-center text-sm"></span>
+                </div>
+            `;
+            vocabListContainer.appendChild(div);
+        });
+
+        function unlockAudioContext() {
+            if (audioContext && audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+        }
+
+        async function fetchGeminiAudio(text) {
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: `Please speak in a very deep, mature, professional American male voice. This is for an English teacher's model reading: ${text}` }] }],
+                        generationConfig: {
+                            responseModalities: ["AUDIO"],
+                            speechConfig: { 
+                                voiceConfig: { 
+                                    prebuiltVoiceConfig: { 
+                                        voiceName: "Fenrir" // Deepest male voice available
+                                    } 
+                                } 
+                            }
+                        },
+                        model: "gemini-2.5-flash-preview-tts"
+                    })
+                });
+                const result = await response.json();
+                const base64Data = result.candidates[0].content.parts[0].inlineData.data;
+                const binaryString = atob(base64Data);
+                const bytes = new Uint8Array(binaryString.length);
+                for (let i = 0; i < binaryString.length; i++) bytes[i] = binaryString.charCodeAt(i);
+                
+                const wavHeader = createWavHeader(bytes.length, 24000);
+                const wavBytes = new Uint8Array(wavHeader.length + bytes.length);
+                wavBytes.set(wavHeader);
+                wavBytes.set(bytes, wavHeader.length);
+                return await audioContext.decodeAudioData(wavBytes.buffer);
+            } catch (e) {
+                console.error("Gemini TTS Failed, falling back to Web Speech API");
+                return null;
+            }
+        }
+
+        function createWavHeader(length, rate) {
+            const buffer = new ArrayBuffer(44);
+            const view = new DataView(buffer);
+            view.setUint32(0, 0x52494646, false); view.setUint32(4, 36 + length, true);
+            view.setUint32(8, 0x57415645, false); view.setUint32(12, 0x666d7420, false);
+            view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+            view.setUint16(22, 1, true); view.setUint32(24, rate, true);
+            view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true); view.setUint32(36, 0x64617461, false);
+            view.setUint32(40, length, true);
+            return new Uint8Array(buffer);
+        }
+
+        async function playAudio() {
+            unlockAudioContext();
+            if (isPlaying) return;
+
+            if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            
+            const playText = document.getElementById('play-text');
+            const playIcon = document.getElementById('play-icon');
+
+            if (!audioBuffer) {
+                playText.innerText = '準備中...';
+                playIcon.className = 'fas fa-spinner fa-spin';
+                audioBuffer = await fetchGeminiAudio(textToRead);
+                
+                if (!audioBuffer) { 
+                    playBackUpSpeech(textToRead);
+                    playText.innerText = '再生中';
+                    playIcon.className = 'fas fa-volume-up';
+                    return;
+                }
+            }
+
+            sourceNode = audioContext.createBufferSource();
+            sourceNode.buffer = audioBuffer;
+            sourceNode.playbackRate.value = currentSpeed;
+            sourceNode.connect(audioContext.destination);
+            sourceNode.start(0, pausedAt);
+            startTime = audioContext.currentTime - (pausedAt / currentSpeed);
+            isPlaying = true;
+            playText.innerText = '再生中';
+            playIcon.className = 'fas fa-volume-up';
+
+            sourceNode.onended = () => {
+                if (isPlaying && (audioContext.currentTime - startTime) * currentSpeed >= audioBuffer.duration) {
+                    isPlaying = false;
+                    pausedAt = 0;
+                    playText.innerText = '再生';
+                    playIcon.className = 'fas fa-play';
+                }
+            };
+        }
+
+        function playBackUpSpeech(text) {
+            speechSynth.cancel();
+            speechUtterance = new SpeechSynthesisUtterance(text);
+            speechUtterance.lang = 'en-US';
+            speechUtterance.rate = currentSpeed;
+            
+            const voices = speechSynth.getVoices();
+            // アメリカ英語の男性ボイスを優先的に検索
+            const maleVoice = voices.find(v => v.lang.includes('en-US') && (v.name.includes('Male') || v.name.includes('David') || v.name.includes('Google US English')));
+            if(maleVoice) {
+                speechUtterance.voice = maleVoice;
+            } else {
+                // 男性が見つからない場合はとにかく英語ボイス
+                const enVoice = voices.find(v => v.lang.includes('en-US'));
+                if(enVoice) speechUtterance.voice = enVoice;
+            }
+
+            speechUtterance.onstart = () => { isPlaying = true; };
+            speechUtterance.onend = () => { 
+                isPlaying = false; 
+                document.getElementById('play-text').innerText = '再生';
+                document.getElementById('play-icon').className = 'fas fa-play';
+            };
+            speechSynth.speak(speechUtterance);
+        }
+
+        function stopAudio() {
+            if (sourceNode && isPlaying) {
+                sourceNode.stop();
+                pausedAt = (audioContext.currentTime - startTime) * currentSpeed;
+                isPlaying = false;
+            }
+            if (speechSynth.speaking) {
+                speechSynth.cancel();
+                isPlaying = false;
+            }
+            document.getElementById('play-text').innerText = '再生';
+            document.getElementById('play-icon').className = 'fas fa-play';
+        }
+
+        function backAudio() {
+            stopAudio();
+            pausedAt = Math.max(0, pausedAt - 0.5);
+            playAudio();
+        }
+
+        window.setSpeed = (speed) => {
+            currentSpeed = speed;
+            document.querySelectorAll('.speed-btn').forEach(btn => {
+                btn.classList.remove('bg-sky-500', 'text-white');
+                btn.classList.add('bg-sky-100', 'text-sky-600');
+            });
+            const id = speed === 1.0 ? 'speed-10' : speed === 0.95 ? 'speed-95' : 'speed-90';
+            document.getElementById(id).classList.add('bg-sky-500', 'text-white');
+            if (isPlaying) { stopAudio(); playAudio(); }
+        };
+
+        window.speakWord = (word) => {
+            unlockAudioContext();
+            stopAudio();
+            playBackUpSpeech(word);
+        };
+
+        window.checkPronunciation = (word, btn) => {
+            unlockAudioContext();
+            const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+            recognition.lang = 'en-US';
+            btn.innerText = '...';
+            
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript.toLowerCase();
+                const scoreDisplay = btn.parentElement.querySelector('.score-display');
+                const target = word.toLowerCase().replace(/[0-9]/g, '').trim();
+                if (transcript.includes(target) || transcript.includes(word.toLowerCase())) {
+                    scoreDisplay.innerText = '100点!';
+                } else {
+                    scoreDisplay.innerText = '×';
+                }
+                btn.innerText = '判定';
+            };
+            recognition.onerror = () => { btn.innerText = '判定'; };
+            recognition.start();
+        };
+
+        document.getElementById('btn-record').addEventListener('click', async () => {
+            unlockAudioContext();
+            const btn = document.getElementById('btn-record');
+            const status = document.getElementById('record-status');
+            const playback = document.getElementById('audio-playback');
+
+            if (!mediaRecorder || mediaRecorder.state === "inactive") {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    mediaRecorder = new MediaRecorder(stream);
+                    chunks = [];
+                    mediaRecorder.ondataavailable = e => chunks.push(e.data);
+                    mediaRecorder.onstop = () => {
+                        const blob = new Blob(chunks, { type: 'audio/mp4' });
+                        playback.src = URL.createObjectURL(blob);
+                        playback.classList.remove('hidden');
+                    };
+                    mediaRecorder.start();
+                    btn.classList.replace('bg-red-500', 'bg-gray-800');
+                    status.innerText = "録音中...";
+                } catch(e) { status.innerText = "マイク不可"; }
+            } else {
+                mediaRecorder.stop();
+                btn.classList.replace('bg-gray-800', 'bg-red-500');
+                status.innerText = "録音完了！";
+            }
+        });
+
+        document.getElementById('btn-play').addEventListener('click', playAudio);
+        document.getElementById('btn-stop').addEventListener('click', stopAudio);
+        document.getElementById('btn-back').addEventListener('click', backAudio);
+        document.getElementById('btn-count').addEventListener('click', () => {
+            count++;
+            document.getElementById('count-display').innerText = count;
+        });
+
+        window.addEventListener('touchstart', unlockAudioContext, { once: true });
+        window.addEventListener('mousedown', unlockAudioContext, { once: true });
+    </script>
+</body>
+</html>
